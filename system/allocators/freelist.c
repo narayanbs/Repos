@@ -5,7 +5,8 @@
 #include <string.h>
 
 #define HEAP_SIZE (1024 * 64)  // 64 KB memory pool
-static uint8_t heap[HEAP_SIZE];
+
+_Alignas(max_align_t) static uint8_t heap[HEAP_SIZE];
 
 // Block header metadata
 typedef struct block_header {
@@ -109,17 +110,18 @@ void* mem_alloc(size_t size) {
   if (remaining_size >= HEADER_SIZE + FOOTER_SIZE + MIN_BLOCK_SIZE) {
     best_fit->size = size;
 
+    // Update footer
+    block_footer_t* best_footer = get_footer(best_fit);
+    best_footer->size = best_fit->size;
+    best_footer->is_free = 0;  // Will be marked allocated
+                               //
     // Setup new free block from the leftover space
     block_header_t* new_block =
         (block_header_t*)((uint8_t*)best_fit + HEADER_SIZE + size + FOOTER_SIZE);
     new_block->size = remaining_size - HEADER_SIZE - FOOTER_SIZE;
     new_block->is_free = 1;
 
-    // Update footers
-    block_footer_t* best_footer = get_footer(best_fit);
-    best_footer->size = best_fit->size;
-    best_footer->is_free = 0;  // Will be marked allocated
-
+    // Update footer
     block_footer_t* new_footer = get_footer(new_block);
     new_footer->size = new_block->size;
     new_footer->is_free = 1;
@@ -128,9 +130,9 @@ void* mem_alloc(size_t size) {
     add_to_free_list(new_block);
   } else {
     // Do not split; allocate the whole block
-    remove_from_free_list(best_fit);
     block_footer_t* footer = get_footer(best_fit);
     footer->is_free = 0;
+    remove_from_free_list(best_fit);
   }
 
   best_fit->is_free = 0;
