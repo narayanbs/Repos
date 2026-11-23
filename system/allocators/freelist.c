@@ -107,7 +107,7 @@ void* mem_alloc(size_t size) {
   size_t remaining_size = best_fit->size - size;
 
   // Check if the remaining space is large enough to split
-  if (remaining_size >= HEADER_SIZE + FOOTER_SIZE + MIN_BLOCK_SIZE) {
+  if (remaining_size >= HEADER_SIZE + MIN_BLOCK_SIZE + FOOTER_SIZE) {
     best_fit->size = size;
 
     // Update footer
@@ -131,6 +131,7 @@ void* mem_alloc(size_t size) {
   } else {
     // Do not split; allocate the whole block
     block_footer_t* footer = get_footer(best_fit);
+    footer->size = best_fit->size;
     footer->is_free = 0;
     remove_from_free_list(best_fit);
   }
@@ -182,6 +183,7 @@ void mem_free(void* ptr) {
   // Update footer for the final merged (or standalone) block
   block_footer_t* footer = get_footer(block);
   footer->size = block_size;
+  footer->is_free = 1;
 
   // Add the resulting block to the free list
   add_to_free_list(block);
