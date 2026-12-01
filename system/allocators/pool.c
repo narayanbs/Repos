@@ -19,9 +19,16 @@ typedef unsigned char bool;
 #include <stdio.h>
 #include <string.h>
 
-#ifndef DEFAULT_ALIGNMENT
-#define DEFAULT_ALIGNMENT 8
-#endif
+#define ALIGNMENT _Alignof(max_align_t)
+#define ALIGN_UP(x, align) (((x) + ((align) - 1)) & ~((align) - 1))
+#define ALIGN_DOWN(x, align) ((x) & ~((align) - 1))
+
+#define HEAP_SIZE 1024
+
+#define CHUNK_SIZE 64
+#define CHUNK_ALIGNMENT ALIGNMENT
+
+_Alignas(max_align_t) static uint8_t backing_buffer[HEAP_SIZE];
 
 typedef struct Pool_Free_Node Pool_Free_Node;
 
@@ -30,11 +37,13 @@ struct Pool_Free_Node {
 };
 
 typedef struct {
-  unsigned char *buf;
+  uint8_t *buf;
   size_t buf_len;
   size_t chunk_size;
   Pool_Free_Node *head;
 } Pool;
+
+static Pool p = {0};
 
 static int counter = 0;
 
@@ -42,52 +51,47 @@ bool is_power_of_two(uintptr_t x) {
   return (x & (x - 1)) == 0;
 }
 
-uintptr_t align_forward_uintptr(uintptr_t ptr, uintptr_t align) {
-  return (ptr + align - 1) & ~(align - 1);
+void pool_free_all() {
+  size_t chunk_count = p.buf_len / p.chunk_size;
+  size_t i;
+  for (i = 0; i < chunk_count; i++) {
+    void *ptr = &p.buf[i * p.chunk_size];
+    Pool_Free_Node *node = (Pool_Free_Node *)ptr;
+    node->next = p.head;
+    p.head = node;
+  }
 }
 
-size_t align_forward_size(size_t ptr, size_t align) {
-  return (ptr + align - 1) & ~(align - 1);
+void pool_init() {
+  size_t chunk_size = ALIGN_UP(CHUNK_SIZE, CHUNK_ALIGNMENT);
+
+  assert(chunk_size >= sizeof(Pool_Free_Node) && "chunk size is too small");
+  assert(HEAP_SIZE >= chunk_size && "backing buffer length is smaller than the chunk size");
+
+  p.buf = backing_buffer;
+  p.buf_len = HEAP_SIZE;
+  p.chunk_size = chunk_size;
+  p.head = NULL;
+
+  pool_free_all();
 }
 
-void pool_free_all(Pool *p);
-
-void pool_init(Pool *p, void *backing_buffer, size_t backing_buffer_length, size_t chunk_size,
-               size_t chunk_alignment) {
-  uintptr_t initial_start = (uintptr_t)backing_buffer;
-  uintptr_t start = align_forward_uintptr(initial_start, (uintptr_t)chunk_alignment);
-  backing_buffer_length -= (size_t)(start - initial_start);
-
-  chunk_size = align_forward_size(chunk_size, chunk_alignment);
-
-  assert(chunk_size >= sizeof(Pool_Free_Node) && "Chunk size is too small");
-  assert(backing_buffer_length >= chunk_size &&
-         "Backing buffer length is smaller than the chunk size");
-
-  p->buf = (unsigned char *)start;
-  p->buf_len = backing_buffer_length;
-  p->chunk_size = chunk_size;
-  p->head = NULL;
-
-  pool_free_all(p);
-}
-
-void *pool_alloc(Pool *p) {
+void *pool_alloc() {
   printf("Alloc %d\n", ++counter);
-  Pool_Free_Node *node = p->head;
+  Pool_Free_Node *node = p.head;
   if (node == NULL) {
     assert(0 && "Pool allocator has no free memory");
     return NULL;
   }
-  p->head = p->head->next;
-  return memset(node, 0, p->chunk_size);
+  p.head = p.head->next;
+  return memset(node, 0, p.chunk_size);
 }
 
-void pool_free(Pool *p, void *ptr) {
+void pool_free(void *ptr) {
   printf("Free %d\n", counter--);
   Pool_Free_Node *node;
-  void *start = p->buf;
-  void *end = &p->buf[p->buf_len];
+  void *start = p.buf;
+  void *end = &p.buf[p.buf_len];
 
   if (ptr == NULL) {
     return;
@@ -99,49 +103,36 @@ void pool_free(Pool *p, void *ptr) {
   }
 
   node = (Pool_Free_Node *)ptr;
-  node->next = p->head;
-  p->head = node;
-}
-
-void pool_free_all(Pool *p) {
-  size_t chunk_count = p->buf_len / p->chunk_size;
-  size_t i;
-  for (i = 0; i < chunk_count; i++) {
-    void *ptr = &p->buf[i * p->chunk_size];
-    Pool_Free_Node *node = (Pool_Free_Node *)ptr;
-    node->next = p->head;
-    p->head = node;
-  }
+  node->next = p.head;
+  p.head = node;
 }
 
 int main(void) {
-  unsigned char backing_buffer[1024];
-  Pool p;
   void *a, *b, *c, *d, *e, *f;
 
-  pool_init(&p, backing_buffer, 1024, 64, DEFAULT_ALIGNMENT);
+  pool_init();
 
-  a = pool_alloc(&p);
-  b = pool_alloc(&p);
-  c = pool_alloc(&p);
-  d = pool_alloc(&p);
-  e = pool_alloc(&p);
-  f = pool_alloc(&p);
+  a = pool_alloc();
+  b = pool_alloc();
+  c = pool_alloc();
+  d = pool_alloc();
+  e = pool_alloc();
+  f = pool_alloc();
 
-  pool_free(&p, f);
-  pool_free(&p, c);
-  pool_free(&p, b);
-  pool_free(&p, d);
+  pool_free(f);
+  pool_free(c);
+  pool_free(b);
+  pool_free(d);
 
-  d = pool_alloc(&p);
+  d = pool_alloc();
 
-  pool_free(&p, a);
+  pool_free(a);
 
-  a = pool_alloc(&p);
+  a = pool_alloc();
 
-  pool_free(&p, e);
-  pool_free(&p, a);
-  pool_free(&p, d);
+  pool_free(e);
+  pool_free(a);
+  pool_free(d);
 
   return 0;
 }
