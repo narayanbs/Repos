@@ -40,8 +40,8 @@ static int initialized = 0;
 typedef struct {
   uint8_t *buf;
   size_t buf_len;
-  size_t start_frame_offset;
-  size_t end_frame_offset;
+  size_t start_offset;
+  size_t end_offset;
 } Arena;
 
 static Arena arena = {0};
@@ -51,14 +51,14 @@ void arena_init() {
   memset(backing_buffer, 0, BUF_SIZE);
   arena.buf = backing_buffer;
   arena.buf_len = ALIGN_DOWN(BUF_SIZE, ALIGNMENT);
-  arena.start_frame_offset = 0;
-  arena.end_frame_offset = 0;
+  arena.start_offset = 0;
+  arena.end_offset = 0;
   initialized = 1;
 }
 
 void arena_free_all() {
-  arena.start_frame_offset = 0;
-  arena.end_frame_offset = 0;
+  arena.start_offset = 0;
+  arena.end_offset = 0;
   memset(backing_buffer, 0, BUF_SIZE);
 }
 
@@ -71,15 +71,15 @@ void *arena_alloc(size_t size) {
 
   if (!initialized) arena_init();
 
-  uint8_t *curr_ptr = arena.buf + arena.end_frame_offset;
+  uint8_t *curr_ptr = arena.buf + arena.end_offset;
   uintptr_t aligned_ptr_addr = ALIGN_UP((uintptr_t)curr_ptr, ALIGNMENT);
-  uintptr_t offset = aligned_ptr_addr - (uintptr_t)arena.buf;
+  uintptr_t new_offset = aligned_ptr_addr - (uintptr_t)arena.buf;
 
-  if (offset + size <= arena.buf_len) {
-    void *ptr = &arena.buf[offset];
-    arena.start_frame_offset = offset;
-    arena.end_frame_offset = offset + size;
+  if (new_offset + size <= arena.buf_len) {
+    arena.start_offset = new_offset;
+    arena.end_offset = new_offset + size;
 
+    void *ptr = &arena.buf[new_offset];
     memset(ptr, 0, size);
     return ptr;
   }
@@ -97,11 +97,11 @@ void *arena_resize(void *old_memory, size_t old_size, size_t new_size) {
   else if (arena.buf <= old_mem && old_mem < arena.buf + arena.buf_len) {
     // if the pointer points to the latest frame then
     // resize it
-    if (arena.buf + arena.start_frame_offset == old_mem) {
+    if (arena.buf + arena.start_offset == old_mem) {
       if (new_size > old_size) {
-        memset(&arena.buf[arena.end_frame_offset], 0, new_size - old_size);
+        memset(&arena.buf[arena.end_offset], 0, new_size - old_size);
       }
-      arena.end_frame_offset = arena.start_frame_offset + new_size;
+      arena.end_offset = arena.start_offset + new_size;
       return old_memory;
     } else {
       // else if pointer points to another frame then
@@ -130,14 +130,14 @@ struct Temp_Arena_Memory {
 Temp_Arena_Memory temp_arena_memory_begin(Arena *a) {
   Temp_Arena_Memory temp;
   temp.arena = a;
-  temp.prev_offset = a->start_frame_offset;
-  temp.curr_offset = a->end_frame_offset;
+  temp.prev_offset = a->start_offset;
+  temp.curr_offset = a->end_offset;
   return temp;
 }
 
 void temp_arena_memory_end(Temp_Arena_Memory temp) {
-  temp.arena->start_frame_offset = temp.prev_offset;
-  temp.arena->end_frame_offset = temp.curr_offset;
+  temp.arena->start_offset = temp.prev_offset;
+  temp.arena->end_offset = temp.curr_offset;
 }
 
 /*

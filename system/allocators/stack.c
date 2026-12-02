@@ -17,7 +17,7 @@
 
 #define ALIGNMENT _Alignof(max_align_t)
 #define ALIGN_UP(x, align) (((x) + ((align) - 1)) & ~((align) - 1))
-#define ALIGN_DOWN(x, align) ((x) & ((align) - 1))
+#define ALIGN_DOWN(x, align) ((x) & ~((align) - 1))
 
 #define HEAP_SIZE 512
 
@@ -32,79 +32,91 @@ typedef struct {
 
 typedef struct {
   size_t prev_frame_start_offset;
-  size_t prev_frame_padding;
 } StackHeader;
 
 static Stack stack = {0};
+
+#define HEADER_SIZE ALIGN_UP(sizeof(StackHeader), ALIGNMENT)
 
 void stack_init() {
   stack.buf = heap;
   stack.length = HEAP_SIZE;
   stack.frame_start_offset = 0;
-  stack.frame_end_offset = 0;
 }
 
 void *stack_alloc(size_t size) {
-  // the stack allocation size includes the header size
-  // check if the size is within limits
-  size_t newframesize = sizeof(StackHeader) + size;
-  if (stack.frame_end_offset + newframesize > stack.length) {
+  // Calculate aligned frame size.
+  size_t newframesize = ALIGN_UP(HEADER_SIZE + size, ALIGNMENT);
+
+  // No need to align the current pointer again.
+  // Every previous frame ends at an aligned offset.
+  size_t new_start_offset = stack.frame_end_offset;
+
+  // Check available space.
+  if (new_start_offset > stack.length || newframesize > stack.length - new_start_offset) {
     return NULL;
   }
-  // Address of the end of the current frame
-  uintptr_t curr_ptr = (uintptr_t)stack.buf + (uintptr_t)stack.frame_end_offset;
-  // Aligned address of the end of the current frame
-  uintptr_t aligned_ptr = ALIGN_UP(curr_ptr, ALIGNMENT);
 
-  // The first part includes the StackHeader
-  StackHeader *sh = (void *)aligned_ptr;
+  // Header at the beginning of the new frame.
+  StackHeader *sh = (StackHeader *)(stack.buf + new_start_offset);
 
-  // Store the start offset of existing frame in StackHeader
+  // Save previous frame start offset.
   sh->prev_frame_start_offset = stack.frame_start_offset;
-  // Store the padding from the new frame to existing frame in StackHeader
-  sh->prev_frame_padding = (uintptr_t)aligned_ptr - stack.frame_end_offset - (uintptr_t)stack.buf;
 
-  // Update the offsets of the new frame
-  stack.frame_start_offset = (uintptr_t)aligned_ptr - (uintptr_t)stack.buf;
-  stack.frame_end_offset = stack.frame_start_offset + newframesize;
+  // Update stack offsets.
+  stack.frame_start_offset = new_start_offset;
+  stack.frame_end_offset = new_start_offset + newframesize;
+
   printf("allocating: start offset %zu and end offset %zu\n", stack.frame_start_offset,
          stack.frame_end_offset);
 
-  // Now return the pointer to the payload (sans the StackHeader)
-  return (void *)(aligned_ptr + sizeof(StackHeader));
+  // Return payload, skipping header.
+  return (void *)(stack.buf + new_start_offset + HEADER_SIZE);
 }
 
-void *stack_free(void *ptr) {
-  // Obtain the StackHeader to get the start offset of the previous frame
-  // and the paddding between the current and previous frame
-  StackHeader *sh = (StackHeader *)((char *)ptr - sizeof(StackHeader));
+void stack_free(void *ptr) {
+  if (ptr == NULL) {
+    return;
+  }
 
-  // Update the offsets of the stack to the previous frame
-  stack.frame_end_offset = (uintptr_t)sh - sh->prev_frame_padding - (uintptr_t)stack.buf;
+  // Ensure we are freeing the current frame.
+  void *expected_ptr = stack.buf + stack.frame_start_offset + HEADER_SIZE;
+
+  assert(ptr == expected_ptr);
+
+  // Retrieve current frame header.
+  StackHeader *sh = (StackHeader *)((uint8_t *)ptr - HEADER_SIZE);
+
+  // Restore previous frame.
+  size_t current_start = stack.frame_start_offset;
+
+  stack.frame_end_offset = current_start;
   stack.frame_start_offset = sh->prev_frame_start_offset;
-  printf("freeing : start offset %zu and end offset %zu\n", stack.frame_start_offset,
-         stack.frame_end_offset);
 
-  // Return the pointer to the payload
-  return (void *)((char *)&stack.buf[stack.frame_start_offset] + sizeof(StackHeader));
+  printf("freeing: start offset %zu and end offset %zu\n", stack.frame_start_offset,
+         stack.frame_end_offset);
 }
+
+/* -------------------- Tests -------------------- */
 
 int main(void) {
   stack_init();
 
-  // ✅ Test 1: Allocate int
+  // Test 1: Allocate int.
   int *i = stack_alloc(sizeof(int));
   assert(i != NULL);
+
   *i = 42;
   printf("Test 1: int = %d\n", *i);
 
-  // ✅ Test 2: Allocate double
+  // Test 2: Allocate double.
   double *d = stack_alloc(sizeof(double));
   assert(d != NULL);
+
   *d = 3.14159;
   printf("Test 2: double = %f\n", *d);
 
-  // ✅ Test 3: Allocate a struct
+  // Test 3: Allocate struct.
   typedef struct {
     int x;
     float y;
@@ -113,40 +125,51 @@ int main(void) {
 
   TestStruct *ts = stack_alloc(sizeof(TestStruct));
   assert(ts != NULL);
+
   ts->x = 123;
   ts->y = 4.56f;
   strcpy(ts->name, "StackAlloc");
+
   printf("Test 3: struct = { %d, %.2f, %s }\n", ts->x, ts->y, ts->name);
 
-  // ✅ Test 4: Allocate array
+  // Test 4: Allocate array.
   int *arr = stack_alloc(sizeof(int) * 10);
   assert(arr != NULL);
-  for (int j = 0; j < 10; j++) arr[j] = j * j;
+
+  for (int j = 0; j < 10; j++) {
+    arr[j] = j * j;
+  }
+
   printf("Test 4: array = ");
-  for (int j = 0; j < 10; j++) printf("%d ", arr[j]);
+
+  for (int j = 0; j < 10; j++) {
+    printf("%d ", arr[j]);
+  }
+
   printf("\n");
 
-  // ✅ Test 5: Free array
+  // Test 5: Free array.
   stack_free(arr);
 
-  // ✅ Test 6: Free struct
+  // Test 6: Free struct.
   stack_free(ts);
 
-  // ✅ Test 7: Free double
+  // Test 7: Free double.
   stack_free(d);
 
-  // ✅ Test 8: Free int
+  // Test 8: Free int.
   stack_free(i);
 
-  // ✅ Test 9: Reuse after freeing
+  // Test 9: Reuse after freeing.
   char *text = stack_alloc(20);
   assert(text != NULL);
+
   strcpy(text, "Reused buffer!");
   printf("Test 9: text = %s\n", text);
 
-  // ✅ Test 10: Allocate nearly full buffer
-  void *big_block = stack_alloc(500);  // Too big for remaining space
-  assert(big_block == NULL);           // Should fail
+  // Test 10: Allocate nearly full buffer.
+  void *big_block = stack_alloc(500);
+  assert(big_block == NULL);
 
   printf("All tests passed.\n");
 
