@@ -1,138 +1,129 @@
-#include <stddef.h>
-#include <stdint.h>
-
-#if !defined(__cplusplus)
-#if (defined(_MSC_VER) && _MSC_VER < 1800) || (!defined(_MSC_VER) && !defined(__STDC_VERSION__))
-#ifndef true
-#define true (0 == 0)
-#endif
-#ifdef false
-#define false (0 != 0)
-#endif
-typedef unsigned char bool;
-#else
-#include <stdbool.h>
-#endif
-#endif
 
 #include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#define ALIGNMENT _Alignof(max_align_t)
-#define ALIGN_UP(x, align) (((x) + ((align) - 1)) & ~((align) - 1))
-#define ALIGN_DOWN(x, align) ((x) & ~((align) - 1))
-
 #define HEAP_SIZE 1024
-
 #define CHUNK_SIZE 64
-#define CHUNK_ALIGNMENT ALIGNMENT
+#define ALIGNMENT _Alignof(max_align_t)
+
+#define ALIGN_UP(value, alignment) (((value) + (alignment) - 1) & ~((alignment) - 1))
+
+typedef struct FreeNode {
+  struct FreeNode *next;
+} FreeNode;
+
+typedef struct {
+  uint8_t *buffer;
+  size_t buffer_size;
+  size_t chunk_size;
+  size_t chunk_count;
+  FreeNode *free_list;
+} Pool;
 
 _Alignas(max_align_t) static uint8_t backing_buffer[HEAP_SIZE];
 
-typedef struct Pool_Free_Node Pool_Free_Node;
+static Pool pool = {0};
+static size_t allocation_count = 0;
 
-struct Pool_Free_Node {
-  Pool_Free_Node *next;
-};
+/* Initialize the pool and construct its free list. */
+static void pool_init(Pool *pool, void *buffer, size_t buffer_size, size_t chunk_size) {
+  assert(pool != NULL);
+  assert(buffer != NULL);
+  assert(chunk_size >= sizeof(FreeNode));
 
-typedef struct {
-  uint8_t *buf;
-  size_t buf_len;
-  size_t chunk_size;
-  Pool_Free_Node *head;
-} Pool;
+  chunk_size = ALIGN_UP(chunk_size, ALIGNMENT);
 
-static Pool p = {0};
+  assert(buffer_size >= chunk_size);
 
-static int counter = 0;
+  pool->buffer = buffer;
+  pool->buffer_size = buffer_size;
+  pool->chunk_size = chunk_size;
+  pool->chunk_count = buffer_size / chunk_size;
+  pool->free_list = NULL;
 
-bool is_power_of_two(uintptr_t x) {
-  return (x & (x - 1)) == 0;
-}
+  for (size_t i = 0; i < pool->chunk_count; ++i) {
+    FreeNode *node = (FreeNode *)(pool->buffer + i * pool->chunk_size);
 
-void pool_free_all() {
-  size_t chunk_count = p.buf_len / p.chunk_size;
-  size_t i;
-  for (i = 0; i < chunk_count; i++) {
-    void *ptr = &p.buf[i * p.chunk_size];
-    Pool_Free_Node *node = (Pool_Free_Node *)ptr;
-    node->next = p.head;
-    p.head = node;
+    node->next = pool->free_list;
+    pool->free_list = node;
   }
 }
 
-void pool_init() {
-  size_t chunk_size = ALIGN_UP(CHUNK_SIZE, CHUNK_ALIGNMENT);
+/* Allocate one chunk from the pool. */
+static void *pool_alloc(Pool *pool) {
+  assert(pool != NULL);
 
-  assert(chunk_size >= sizeof(Pool_Free_Node) && "chunk size is too small");
-  assert(HEAP_SIZE >= chunk_size && "backing buffer length is smaller than the chunk size");
+  FreeNode *node = pool->free_list;
 
-  p.buf = backing_buffer;
-  p.buf_len = HEAP_SIZE;
-  p.chunk_size = chunk_size;
-  p.head = NULL;
-
-  pool_free_all();
-}
-
-void *pool_alloc() {
-  printf("Alloc %d\n", ++counter);
-  Pool_Free_Node *node = p.head;
   if (node == NULL) {
-    assert(0 && "Pool allocator has no free memory");
     return NULL;
   }
-  p.head = p.head->next;
-  return memset(node, 0, p.chunk_size);
+
+  pool->free_list = node->next;
+  ++allocation_count;
+
+  return memset(node, 0, pool->chunk_size);
 }
 
-void pool_free(void *ptr) {
-  printf("Free %d\n", counter--);
-  Pool_Free_Node *node;
-  void *start = p.buf;
-  void *end = &p.buf[p.buf_len];
+/* Return a chunk to the pool. */
+static void pool_free(Pool *pool, void *ptr) {
+  assert(pool != NULL);
 
   if (ptr == NULL) {
     return;
   }
 
-  if (!(start <= ptr && ptr <= end)) {
-    assert(0 && "Memory is out of bounds of the buffer in this pool");
-    return;
-  }
+  uintptr_t address = (uintptr_t)ptr;
+  uintptr_t start = (uintptr_t)pool->buffer;
+  uintptr_t end = start + pool->buffer_size;
 
-  node = (Pool_Free_Node *)ptr;
-  node->next = p.head;
-  p.head = node;
+  assert(address >= start && address < end);
+  assert((address - start) % pool->chunk_size == 0);
+
+  FreeNode *node = (FreeNode *)ptr;
+
+  node->next = pool->free_list;
+  pool->free_list = node;
+
+  if (allocation_count > 0) {
+    --allocation_count;
+  }
 }
 
 int main(void) {
-  void *a, *b, *c, *d, *e, *f;
+  pool_init(&pool, backing_buffer, sizeof(backing_buffer), CHUNK_SIZE);
 
-  pool_init();
+  // Allocate six chunks.
+  void *chunk_a = pool_alloc(&pool);
+  void *chunk_b = pool_alloc(&pool);
+  void *chunk_c = pool_alloc(&pool);
+  void *chunk_d = pool_alloc(&pool);
+  void *chunk_e = pool_alloc(&pool);
+  void *chunk_f = pool_alloc(&pool);
 
-  a = pool_alloc();
-  b = pool_alloc();
-  c = pool_alloc();
-  d = pool_alloc();
-  e = pool_alloc();
-  f = pool_alloc();
+  // Release four chunks.
+  pool_free(&pool, chunk_f);
+  pool_free(&pool, chunk_c);
+  pool_free(&pool, chunk_b);
+  pool_free(&pool, chunk_d);
 
-  pool_free(f);
-  pool_free(c);
-  pool_free(b);
-  pool_free(d);
+  // Reallocate a previously freed chunk.
+  void *chunk_g = pool_alloc(&pool);
 
-  d = pool_alloc();
+  // Release another chunk and allocate it again.
+  pool_free(&pool, chunk_a);
+  void *chunk_h = pool_alloc(&pool);
 
-  pool_free(a);
+  // Release all remaining allocated chunks.
+  pool_free(&pool, chunk_e);
+  pool_free(&pool, chunk_g);
+  pool_free(&pool, chunk_h);
 
-  a = pool_alloc();
-
-  pool_free(e);
-  pool_free(a);
-  pool_free(d);
+  printf("Outstanding allocations: %zu\n", allocation_count);
 
   return 0;
 }
