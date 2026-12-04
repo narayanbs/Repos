@@ -1,5 +1,6 @@
 
 #include <assert.h>
+#include <stdalign.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -8,7 +9,7 @@
 
 #define HEAP_SIZE 1024
 #define CHUNK_SIZE 64
-#define ALIGNMENT _Alignof(max_align_t)
+#define ALIGNMENT alignof(max_align_t)
 
 #define ALIGN_UP(value, alignment) (((value) + (alignment) - 1) & ~((alignment) - 1))
 
@@ -24,7 +25,7 @@ typedef struct {
   FreeNode *free_list;
 } Pool;
 
-_Alignas(max_align_t) static uint8_t backing_buffer[HEAP_SIZE];
+alignas(max_align_t) static uint8_t backing_buffer[HEAP_SIZE];
 
 static Pool pool = {0};
 static size_t allocation_count = 0;

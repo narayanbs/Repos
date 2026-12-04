@@ -10,18 +10,19 @@
  *
  */
 #include <assert.h>
+#include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#define ALIGNMENT _Alignof(max_align_t)
+#define ALIGNMENT alignof(max_align_t)
 #define ALIGN_UP(x, align) (((x) + ((align) - 1)) & ~((align) - 1))
 #define ALIGN_DOWN(x, align) ((x) & ~((align) - 1))
 
 #define HEAP_SIZE 512
 
-_Alignas(max_align_t) static uint8_t heap[HEAP_SIZE];
+alignas(max_align_t) static uint8_t heap[HEAP_SIZE];
 
 typedef struct {
   uint8_t *buf;

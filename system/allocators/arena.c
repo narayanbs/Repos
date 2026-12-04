@@ -22,18 +22,19 @@
  *
  */
 #include <assert.h>
+#include <stdalign.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#define ALIGNMENT _Alignof(max_align_t)
+#define ALIGNMENT alignof(max_align_t)
 #define ALIGN_UP(x, align) (((x) + ((align) - 1)) & ~((align) - 1))
 #define ALIGN_DOWN(x, align) ((x) & ~((align) - 1))
 
 #define BUF_SIZE 256
-_Alignas(max_align_t) static uint8_t backing_buffer[BUF_SIZE];
+alignas(max_align_t) static uint8_t backing_buffer[BUF_SIZE];
 
 static int initialized = 0;
 
