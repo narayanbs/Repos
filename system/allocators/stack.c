@@ -47,14 +47,14 @@ void stack_init() {
 
 void *stack_alloc(size_t size) {
   // Calculate aligned frame size.
-  size_t newframesize = ALIGN_UP(HEADER_SIZE + size, ALIGNMENT);
+  size_t newframesize = HEADER_SIZE + ALIGN_UP(size, ALIGNMENT);
 
   // No need to align the current pointer again.
   // Every previous frame ends at an aligned offset.
   size_t new_start_offset = stack.frame_end_offset;
 
   // Check available space.
-  if (new_start_offset > stack.length || newframesize > stack.length - new_start_offset) {
+  if (new_start_offset > stack.length || newframesize + new_start_offset > stack.length) {
     return NULL;
   }
 

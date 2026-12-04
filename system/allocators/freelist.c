@@ -26,9 +26,13 @@ typedef struct block_footer {
   int is_free;
 } block_footer_t;
 
-#define HEADER_SIZE sizeof(block_header_t)
-#define FOOTER_SIZE sizeof(block_footer_t)
-#define MIN_BLOCK_SIZE 16
+// Payload address=Header address+HEADER_SIZE
+// For the payload to be aligned, you need: HEADER_SIZE mod ALIGNMENT=0
+#define HEADER_SIZE ALIGN_UP(sizeof(block_header_t), ALIGNMENT)
+// After the footer, if create another block, for the next header to be properly aligned, you need:
+#define FOOTER_SIZE ALIGN_UP(sizeof(block_footer_t), ALIGNMENT)
+
+#define MIN_BLOCK_SIZE ALIGN_UP(16, ALIGNMENT)
 
 static block_header_t* free_list_head = NULL;
 static int initialized = 0;
@@ -95,7 +99,8 @@ void add_to_free_list(block_header_t* block) {
 void* mem_alloc(size_t size) {
   if (!initialized) mem_init();
 
-  if (size == 0 || size > SIZE_MAX - ALIGNMENT) return NULL;
+  if (size == 0 || size > SIZE_MAX - (ALIGNMENT - 1)) return NULL;
+
   size = ALIGN_UP(size, ALIGNMENT);
 
   block_header_t* current = free_list_head;
@@ -248,7 +253,7 @@ static void test_no_split_small_remainder(void) {
 
   block_header_t* hole_hdr = (block_header_t*)((uint8_t*)a - HEADER_SIZE);
   size_t hole_size = hole_hdr->size;
-  size_t min_split_overhead = HEADER_SIZE + FOOTER_SIZE + ALIGN_UP(MIN_BLOCK_SIZE, ALIGNMENT);
+  size_t min_split_overhead = HEADER_SIZE + FOOTER_SIZE + MIN_BLOCK_SIZE;
 
   // Request a size that leaves a remainder smaller than min_split_overhead
   size_t req = hole_size - (min_split_overhead - ALIGNMENT);
