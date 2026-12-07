@@ -5,7 +5,10 @@
 void *thread_function(void *arg) {
   int *num = (int *)arg;
   int result = (*num) * 20;
-  pthread_exit((void *)(long)result);
+
+  // pthread_exit((void *)(long)result);
+  // or
+  return (void *)(long)result;
 }
 
 int main(void) {
