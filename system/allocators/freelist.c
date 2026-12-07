@@ -122,7 +122,7 @@ void* mem_alloc(size_t size) {
   if (best_fit == NULL) return NULL;
 
   size_t remaining_size = best_fit->size - size;
-  size_t min_split_overhead = HEADER_SIZE + FOOTER_SIZE + ALIGN_UP(MIN_BLOCK_SIZE, ALIGNMENT);
+  size_t min_split_overhead = HEADER_SIZE + FOOTER_SIZE + MIN_BLOCK_SIZE;
 
   // Check if the remaining space is large enough to split
   if (remaining_size >= min_split_overhead) {

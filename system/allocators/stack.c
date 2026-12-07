@@ -43,6 +43,7 @@ void stack_init() {
   stack.buf = heap;
   stack.length = HEAP_SIZE;
   stack.frame_start_offset = 0;
+  stack.frame_end_offset = 0;
 }
 
 void *stack_alloc(size_t size) {
