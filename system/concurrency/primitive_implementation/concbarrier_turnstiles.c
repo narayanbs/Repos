@@ -6,6 +6,14 @@
  * threads have reached it. After all threads have arrived, they proceed
  * together, and the barrier is automatically reset for reuse.
  *
+ * We use two turnstiles because, imagine we use the barrier in a loop
+ * All 3 threads arrive.
+ * The last thread opens the turnstile.
+ * Thread 1 passes through and immediately starts the next round.
+ * Thread 1 increments count for the next round.
+ * Meanwhile, Threads 2 and 3 are still completing the previous round.
+ * Now threads from two different rounds can interfere with the shared count.
+ * This can cause incorrect barrier behavior.
  */
 
 #include <pthread.h>
@@ -39,7 +47,18 @@ void barrier_init(barrier_t *b, int n) {
   b->n_threads = n;
   pthread_mutex_init(&b->mutex, NULL);
   sem_init(&b->turnstile1, 0, 0);  // Initially closed
-  sem_init(&b->turnstile2, 0, 1);  // Initially open for reset
+  sem_init(&b->turnstile2, 0, 0);  // Initially closed until last thread leaves
+}
+
+/**
+ * Destroy the reusable barrier and release OS resources
+ *
+ * @param b Pointer to the barrier
+ */
+void barrier_destroy(barrier_t *b) {
+  sem_destroy(&b->turnstile2);
+  sem_destroy(&b->turnstile1);
+  pthread_mutex_destroy(&b->mutex);
 }
 
 /**
@@ -56,7 +75,7 @@ void barrier_wait(barrier_t *b) {
   pthread_mutex_lock(&b->mutex);
   b->count++;
   if (b->count == b->n_threads) {
-    // Last thread arrives → open turnstile1 for all threads
+    // Last thread arrives -> open turnstile1 for all threads
     for (int i = 0; i < b->n_threads; i++) sem_post(&b->turnstile1);
   }
   pthread_mutex_unlock(&b->mutex);
@@ -67,7 +86,7 @@ void barrier_wait(barrier_t *b) {
   pthread_mutex_lock(&b->mutex);
   b->count--;
   if (b->count == 0) {
-    // Last thread leaving → open turnstile2 for next use
+    // Last thread leaving -> open turnstile2 for next use
     for (int i = 0; i < b->n_threads; i++) sem_post(&b->turnstile2);
   }
   pthread_mutex_unlock(&b->mutex);
@@ -94,7 +113,7 @@ void *thread_func(void *arg) {
   return NULL;
 }
 
-int main() {
+int main(void) {
   pthread_t threads[N];
   int ids[N];
 
@@ -112,6 +131,7 @@ int main() {
     pthread_join(threads[i], NULL);
   }
 
+  barrier_destroy(&barrier);
   printf("All threads completed.\n");
   return 0;
 }
