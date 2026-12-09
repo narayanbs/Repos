@@ -36,8 +36,12 @@ int main(int argc, char *argv[]) {
   printf("ID of containing device:  [%jx,%jx]\n", (uintmax_t)major(sb.st_dev),
          (uintmax_t)minor(sb.st_dev));
 
-  printf("File type:                ");
+  printf("I-node number:            %ju\n", (uintmax_t)sb.st_ino);
 
+  // st_mode gives you a bitmask of filetype and permissions)
+  printf("Mode:                     %jo (octal)\n", (uintmax_t)sb.st_mode);
+
+  printf("File type:                ");
   // st_mode gives you a bitmask of filetype and permissions)
   switch (sb.st_mode & S_IFMT) {
     case S_IFBLK:
@@ -65,10 +69,6 @@ int main(int argc, char *argv[]) {
       printf("unknown?\n");
       break;
   }
-
-  printf("I-node number:            %ju\n", (uintmax_t)sb.st_ino);
-
-  printf("Mode:                     %jo (octal)\n", (uintmax_t)sb.st_mode);
 
   printf("Permissions for owner:\n");
   if (sb.st_mode & S_IRUSR)

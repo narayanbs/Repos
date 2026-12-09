@@ -7,7 +7,7 @@
  *   O_CREAT | O_APPEND
  *   O_APPEND
  *   O_APPEND | O_TRUNC   -- only for O_WRONLY, O_RDWR
- */   
+ */
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -19,22 +19,12 @@ int main(int argx, char *argv[]) {
   char filename[1024];
   strcpy(filename, argv[1]);
 
-  // Opening a file for writing
-  // mode_t is required if O_CREAT or O_TMPFILE are used
-  // here we use 0666 (default for ubuntu)
+  // Creating a file for writing
+  // perms (mode_t) is required if O_CREAT or O_TMPFILE are used
   int fg = O_WRONLY | O_CREAT | O_TRUNC;
-  int perms = 0666;
-  if ((pfd = open(filename, fg, 0666)) == -1) {
-    perror("Cannot open file:\n");
-    exit(1);
-  }
-
-  //or 
-
   mode_t perms = S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH;
-  // Opening a file for writing
-  // perms are required if O_CREAT or O_TMPFILE are used
-  int fg = O_WRONLY | O_CREAT | O_TRUNC;
+  // or
+  //  mode_t perms = 0666;
   if ((pfd = open(filename, fg, perms)) == -1) {
     perror("Cannot open file:\n");
     exit(1);
@@ -55,7 +45,8 @@ int main(int argx, char *argv[]) {
     exit(1);
   }
 
-  // openind a file using an existence check
+  // Creating a file
+  // fail if it already exists
   fg = O_WRONLY | O_CREAT | O_EXCL;
   if ((pfd = open(filename, fg, perms)) == -1) {
     perror("Cannot open file:\n");
