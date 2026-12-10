@@ -6,7 +6,9 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-void err_quit(char *msg) { printf("%s\n", msg); }
+void err_quit(char *msg) {
+  printf("%s\n", msg);
+}
 
 int main(int argc, char *argv[]) {
   int fdin, fdout;
@@ -40,6 +42,16 @@ int main(int argc, char *argv[]) {
     printf("lseek error");
     return 0;
   }
+
+  /* Why do we write a dummy byte at the last location??????
+   * The output file is created with O_TRUNC flag
+   * if the output file already exists, its size becomes zero.
+   * If it is newly created, it is also empty.
+   * mmap() does not automatically increase the size of a file.
+   * If the output file is still zero bytes, accessing the mapped region
+   * beyond the end of the file can cause a SIGBUS error.
+   * Therefore, the dummy byte ensures that the output file is large enough before mapping it.
+   */
 
   /* write a dummy byte at the last location */
   if (write(fdout, "", 1) != 1) {
