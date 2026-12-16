@@ -99,7 +99,7 @@ void del_from_pfds(struct pollfd pfds[], int i, int *fd_count) {
 
 // Main
 int main(void) {
-  int listener;                        // Listening socket descriptor
+  int listener;  // Listening socket descriptor
 
   int newfd;                           // Newly accept()ed socket descriptor
   struct sockaddr_storage remoteaddr;  // Client address
@@ -127,7 +127,7 @@ int main(void) {
   pfds[0].fd = listener;
   pfds[0].events = POLLIN;  // Report ready to read on incoming connection
 
-  fd_count = 1;             // For the listener
+  fd_count = 1;  // For the listener
 
   // Main loop
   for (;;) {
@@ -140,8 +140,8 @@ int main(void) {
 
     // Run through the existing connections looking for data to read
     for (int i = 0; i < fd_count; i++) {
-      // Check if someone's ready to read
-      if (pfds[i].revents & POLLIN) {  // We got one!!
+      // revents is returned events
+      if (pfds[i].revents & POLLIN) {  // Check if someone's ready to read. We got one !!
 
         if (pfds[i].fd == listener) {
           // If listener is ready to read, handle new connection
@@ -196,9 +196,9 @@ int main(void) {
             }
           }
         }  // END handle data from client
-      }    // END got ready-to-read from poll()
-    }      // END looping through file descriptors
-  }        // END for(;;)--and you thought it would never end!
+      }  // END got ready-to-read from poll()
+    }  // END looping through file descriptors
+  }  // END for(;;)--and you thought it would never end!
 
   return 0;
 }
