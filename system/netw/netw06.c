@@ -125,6 +125,7 @@ int main(void) {
 
   // Add the listener to set
   pfds[0].fd = listener;
+  // events is requested events
   pfds[0].events = POLLIN;  // Report ready to read on incoming connection
 
   fd_count = 1;  // For the listener
