@@ -13,7 +13,7 @@
  *   - struct iphdr     (not struct ip)
  *   - struct icmphdr   (not struct icmp)
  *
- * Make sure you comment line 364 setsockopt( ... SO_DONTROUTE)
+ * Make sure you comment line 332 setsockopt( ... SO_DONTROUTE)
  *
  * This program creates a socket interface with protocol field set to "icmp". Now,  frame an ICMP
  * header with packet type as "ICMP echo". This icmp header is attached to L3 packet in kernel
