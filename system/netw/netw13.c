@@ -7,29 +7,29 @@
  * - Uses IPPROTO_ICMP raw socket (root required)
  * - Sends ICMP Echo Requests
  * - Receives ICMP Echo Replies
- * - Measures RTT using embedded timestamps
+ * - Measures Round-trip time (RTT) using embedded timestamps
  *
  * Linux-correct:
  *   - struct iphdr     (not struct ip)
  *   - struct icmphdr   (not struct icmp)
  *
  * Make sure you comment line 364 setsockopt( ... SO_DONTROUTE)
- * 
+ *
  * This program creates a socket interface with protocol field set to "icmp". Now,  frame an ICMP
- * header with packet type as "ICMP echo". This icmp header is attached to L3 packet in kernel network
- * stack and now, the ICMP echo (ping) packets is sent to the destination host ip. On receiving ICMP
- * echo packet, the destination host (if reachable) would send "ICMP reply" packet back to the source
- * host. The below program on receiving ICMP reply would parse the ICMP header and validate whether the
- * ICMP header is a valid "ICMP reply" header. The program runs in infinite while loop and this process
- * goes on forever, until "Ctrl + c" is pressed.
- * 
- * On pressing "ctrl + C", the program will invoke SIGINT signal handler code and print the statistics
- * of the ping (i.e. no. of ICMP echo packets transmitted and the no. of ICMP reply packets received)
- * and the program exits following this.
- * 
+ * header with packet type as "ICMP echo". This icmp header is attached to L3 packet in kernel
+ * network stack and now, the ICMP echo (ping) packets is sent to the destination host ip. On
+ * receiving ICMP echo packet, the destination host (if reachable) would send "ICMP reply" packet
+ * back to the source host. The below program on receiving ICMP reply would parse the ICMP header
+ * and validate whether the ICMP header is a valid "ICMP reply" header. The program runs in infinite
+ * while loop and this process goes on forever, until "Ctrl + c" is pressed.
+ *
+ * On pressing "ctrl + C", the program will invoke SIGINT signal handler code and print the
+ * statistics of the ping (i.e. no. of ICMP echo packets transmitted and the no. of ICMP reply
+ * packets received) and the program exits following this.
+ *
  * Please refer the following rfc link pertaining to "Internet Control Message Protocol"
  * https://tools.ietf.org/html/rfc792
- * 
+ *
  *
  * Compile:
  *   gcc -std=c11 -Wall -Wextra -pedantic netw13.c -o netw13
