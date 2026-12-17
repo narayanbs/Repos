@@ -2,6 +2,9 @@
  * @file multicast_sender.c
  * @brief A simple multicast UDP sender example in C.
  *
+ * Note: TCP is designed for point to point connection and hence
+ * cannot be used for multicast. Hence UDP is used for one-to-many communication.
+ *
  * This program creates a UDP socket, configures the multicast
  * TTL (time-to-live), and repeatedly sends a test message to a
  * multicast group address at fixed intervals.

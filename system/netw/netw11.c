@@ -2,6 +2,9 @@
  * @file multicast_listener.c
  * @brief A simple multicast UDP listener example in C.
  *
+ * Note: TCP is designed for point to point connection and hence
+ * cannot be used for multicast. Hence UDP is used for one-to-many communication.
+ *
  * This program joins a multicast group, binds to a UDP port, and
  * continuously listens for incoming multicast messages. It prints
  * the received messages to standard output.
