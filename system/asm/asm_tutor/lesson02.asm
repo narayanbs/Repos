@@ -3,7 +3,7 @@
 global _start
 
 section .data
-msg:  db "Hello, brave new world!", 0Ah
+msg:  db "Hello, brave new world!", 0Ah, 0h
 
 section .text
 
