@@ -1,5 +1,13 @@
 global _start
 
+// With the following directive NASM automatically uses RIP-relative addressing for memory labels 
+// unless you explicitly specify otherwise.
+// otherwise NASM throws a warning
+// The warning was introduced in NASM 3.00.
+// According to the NASM 3.00 release notes, the implicit DEFAULT ABS behavior in 64-bit mode was deprecated, 
+// and NASM started emitting a warning for it
+default rel
+
 section .data
   byte_data: db 0x12
   word_data: dw 0x1234
