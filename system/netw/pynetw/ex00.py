@@ -45,6 +45,9 @@ def main():
     print()
 
     print("Host by Addr------------------------------------")
+    # Reverse lookup 
+    # DNS query: "18.161.216.62.in-addr.arpa"
+    # It then asks for a PTR record.
     try:
         addr = "18.161.216.62"
         hostname, aliases, addresses = socket.gethostbyaddr(addr)
@@ -54,6 +57,8 @@ def main():
     print()
 
     print("Fully qualified domain name ----------------------")
+    # Internally, it primarily uses reverse DNS lookup (gethostbyaddr()) to resolve a hostname or IP address
+    # into a hostname and its aliases, then looks for a name containing a dot (.).
     try:
         print(f"{socket.getfqdn('www.skyscanner.net')}")
     except socket.error as msg:
